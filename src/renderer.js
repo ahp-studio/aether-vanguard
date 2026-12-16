@@ -2,6 +2,7 @@
 
 import { ARENA_WIDTH, ARENA_HEIGHT, Y_SCALE, CAPTURE_POINT } from './arena.js';
 import { buildVisionPolygon, isActorVisibleToPlayer } from './vision.js';
+import { drawHeroCharacterArt } from './characterArt.js';
 
 export function worldToScreen(wx, wy, wz, cam, canvasW, canvasH) {
   return {
@@ -567,176 +568,7 @@ export function drawHero25D(ctx, actor, cam, width, height, time) {
 }
 
 export function drawHeroModel(ctx, cx, cy, hero, angle, r, actor, time) {
-  ctx.save();
-  ctx.translate(cx, cy);
-
-  const height = hero.visual === 'mech' ? 32 : hero.visual === 'heavy' ? 28 : 24;
-
-  // Ult active golden aura
-  if (actor && actor.ultActiveTimer > 0) {
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
-    ctx.beginPath();
-    ctx.arc(0, -height * 0.5, r + 14 + Math.sin(time * 12) * 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Winged silhouette (Valkyrie)
-  if (hero.visual === 'winged') {
-    ctx.fillStyle = hero.accent;
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.6, -height * 0.7);
-    ctx.lineTo(-r * 1.9, -height * 1.25);
-    ctx.lineTo(-r * 1.4, -height * 0.45);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(r * 0.6, -height * 0.7);
-    ctx.lineTo(r * 1.9, -height * 1.25);
-    ctx.lineTo(r * 1.4, -height * 0.45);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Extruded 2.5D torso cylinder
-  const torsoGrad = ctx.createLinearGradient(-r, -height, r, 0);
-  torsoGrad.addColorStop(0, hero.color);
-  torsoGrad.addColorStop(1, hero.secondary);
-  ctx.fillStyle = torsoGrad;
-  ctx.beginPath();
-  ctx.roundRect(-r * 0.85, -height, r * 1.7, height, 8);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-
-  // Shoulder pauldrons for Heavy / Mech
-  if (hero.visual === 'heavy' || hero.visual === 'mech') {
-    ctx.fillStyle = hero.accent;
-    ctx.fillRect(-r * 1.15, -height + 2, r * 0.5, 11);
-    ctx.fillRect(r * 0.65, -height + 2, r * 0.5, 11);
-  }
-
-  // Head / Helmet
-  const headY = -height - 7;
-  ctx.fillStyle = hero.secondary;
-  ctx.beginPath();
-  ctx.arc(0, headY, r * 0.62, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = hero.color;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  // Halo ring for Supports
-  if (hero.visual === 'halo') {
-    ctx.strokeStyle = hero.accent;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, headY - 12, r * 0.75, 4, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // Directional Glowing Visor
-  const vx = Math.cos(angle) * (r * 0.34);
-  const vy = Math.sin(angle) * (r * 0.24);
-  ctx.fillStyle = hero.accent;
-  ctx.beginPath();
-  ctx.arc(vx, headY + vy, 4.2, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Directional 2.5D Held Weapon (unique per archetype!)
-  const wm = hero.weaponModel || 'rifle';
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const handX = cos * 8;
-  const handY = -height * 0.55 + sin * 5;
-  const tipX = cos * (r + 14);
-  const tipY = -height * 0.55 + sin * (r + 14) * 0.72;
-
-  ctx.lineCap = 'round';
-  if (wm === 'hammer') {
-    // Heavy Energy Great-Hammer
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(handX, handY);
-    ctx.lineTo(tipX, tipY);
-    ctx.stroke();
-    ctx.save();
-    ctx.translate(tipX, tipY);
-    ctx.rotate(angle);
-    ctx.fillStyle = hero.accent;
-    ctx.strokeStyle = '#e0f2fe';
-    ctx.lineWidth = 1.5;
-    ctx.fillRect(-5, -13, 12, 26);
-    ctx.strokeRect(-5, -13, 12, 26);
-    ctx.restore();
-  } else if (wm === 'katana') {
-    // Glowing Cyber Katana Blade
-    const bladeX = cos * (r + 22);
-    const bladeY = -height * 0.55 + sin * (r + 22) * 0.72;
-    ctx.strokeStyle = '#4ade80';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(handX, handY);
-    ctx.lineTo(bladeX, bladeY);
-    ctx.stroke();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.3;
-    ctx.stroke();
-  } else if (wm === 'staff') {
-    // Radiant Sun Staff with floating orb
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(handX, handY);
-    ctx.lineTo(tipX, tipY);
-    ctx.stroke();
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.arc(tipX, tipY, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (wm === 'guitar') {
-    // Sonic Synthesizer / Bass
-    ctx.strokeStyle = '#34d399';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(handX, handY);
-    ctx.lineTo(tipX, tipY);
-    ctx.stroke();
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath();
-    ctx.arc(tipX, tipY, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (wm === 'mortar') {
-    // Wide Artillery Lobber Tube
-    ctx.strokeStyle = '#fb923c';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(handX, handY);
-    ctx.lineTo(tipX, tipY);
-    ctx.stroke();
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.arc(tipX, tipY, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    // Rifle / Sniper / SMG / Rocket / Mech / Sprayer
-    const len = wm === 'sniper' ? r + 20 : r + 12;
-    const wx = cos * len;
-    const wy = sin * len * 0.72;
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = (hero.visual === 'heavy' || hero.visual === 'mech' || wm === 'rocket') ? 6 : 4;
-    ctx.beginPath();
-    ctx.moveTo(handX, handY);
-    ctx.lineTo(wx, -height * 0.55 + wy);
-    ctx.stroke();
-    ctx.fillStyle = hero.accent;
-    ctx.beginPath();
-    ctx.arc(wx, -height * 0.55 + wy, 3.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.restore();
+  drawHeroCharacterArt(ctx, cx, cy, hero, angle, r, actor, time);
 }
 
 function drawAimTelegraph(ctx, player, state, cam, width, height) {
@@ -1025,9 +857,9 @@ export function drawHeroPortrait(canvas, hero, time = 0) {
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
 
-  const scale = w / 120;
+  const scale = w / 128;
   ctx.save();
-  ctx.translate(w / 2, h * 0.68);
+  ctx.translate(w / 2, h * 0.75);
   ctx.scale(scale, scale);
 
   // Pedestal ring
