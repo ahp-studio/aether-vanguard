@@ -1248,6 +1248,18 @@ kbd {
   bottom: 98px;
 }
 
+.touch-btn.tac {
+  width: 58px;
+  height: 58px;
+  right: 214px;
+  bottom: 84px;
+  border-color: rgba(148, 163, 184, 0.85);
+}
+
+.tac-slot {
+  border-color: rgba(148, 163, 184, 0.55);
+}
+
 .touch-btn.ult {
   width: 72px;
   height: 72px;

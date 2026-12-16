@@ -600,6 +600,49 @@ export const HEROES = [
   },
 ];
 
+export const TACTICAL_GADGETS = {
+  smoke: {
+    id: 'smoke',
+    name: 'Smoke Grenade',
+    short: 'Smoke',
+    cd: 11.0,
+    desc: 'Deploys a dense 6.5s smoke cloud that blocks enemy vision cones & hides allies.',
+  },
+  flash: {
+    id: 'flash',
+    name: 'Flashbang',
+    short: 'Flash',
+    cd: 10.5,
+    desc: 'Throws a concussive flash that blinds & disorients enemies in range for 2.2s.',
+  },
+  recon: {
+    id: 'recon',
+    name: 'Recon Pulse',
+    short: 'Recon',
+    cd: 11.5,
+    desc: 'Emits a 620px sonar scan revealing all enemies through Fog of War, walls & smoke for 4.2s.',
+  },
+};
+
+const HERO_TACTICAL_MAP = {
+  viper: 'smoke',
+  phantom: 'smoke',
+  forge: 'smoke',
+  titan: 'smoke',
+  valkyrie: 'flash',
+  kinetic: 'flash',
+  nova: 'flash',
+  aegis: 'flash',
+  spectre: 'recon',
+  solaris: 'recon',
+  lyra: 'recon',
+  frostbyte: 'recon',
+};
+
+export function getHeroTactical(hero) {
+  return TACTICAL_GADGETS[HERO_TACTICAL_MAP[hero.id] || 'smoke'];
+}
+
 export function getHeroById(id) {
   return HEROES.find(h => h.id === id) || HEROES[0];
 }

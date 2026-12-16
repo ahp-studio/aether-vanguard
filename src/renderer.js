@@ -1,6 +1,7 @@
 // 2.5D Oblique Depth-Sorted Renderer & Procedural Hero Portraits
 
 import { ARENA_WIDTH, ARENA_HEIGHT, Y_SCALE, CAPTURE_POINT } from './arena.js';
+import { buildVisionPolygon, isActorVisibleToPlayer } from './vision.js';
 
 export function worldToScreen(wx, wy, wz, cam, canvasW, canvasH) {
   return {
@@ -97,8 +98,11 @@ export function renderGame(ctx, state, width, height) {
     });
   }
 
+  const player = state.modeState === 'playing' ? state.actors.find(a => a.isPlayer) : null;
+
   for (const actor of state.actors) {
     if (!actor.alive) continue;
+    if (player && !isActorVisibleToPlayer(actor, player, state)) continue;
     renderList.push({
       sortY: actor.y,
       draw: () => drawHero25D(ctx, actor, cam, width, height, state.time),
@@ -140,7 +144,59 @@ export function renderGame(ctx, state, width, height) {
     ctx.restore();
   }
 
+  // 6b. 2.5D Smoke Clouds (rendered over actors so they obscure vision visually too)
+  for (const z of state.zones) {
+    if (z.kind === 'smoke') drawSmokeCloud(ctx, z, cam, width, height, state.time);
+  }
+
+  // 6c. Tactical Fog of War & Raycasted Vision Cone
+  if (state.modeState === 'playing' && state.fogEnabled && player && player.alive) {
+    drawFogOfWar(ctx, player, state, cam, width, height);
+  }
+
+  // 6d. Sound Ripples (Footsteps & Gunshots pulsing through Fog of War!)
+  if (state.modeState === 'playing') {
+    for (const sr of state.soundRipples) {
+      const p = worldToScreen(sr.x, sr.y, 2, cam, width, height);
+      const prog = 1 - sr.life / sr.maxLife;
+      const r = 10 + sr.maxR * prog;
+      ctx.save();
+      ctx.globalAlpha = (sr.life / sr.maxLife) * 0.85;
+      ctx.strokeStyle = sr.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, r, r * Y_SCALE, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 6e. Recon-Revealed Enemy Indicators (visible through Fog & Walls!)
+    for (const a of state.actors) {
+      if (!a.alive || !player || a.team === player.team || a.revealedTimer <= 0) continue;
+      const pos = worldToScreen(a.x, a.y, a.z + 24, cam, width, height);
+      ctx.save();
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y - 18);
+      ctx.lineTo(pos.x + 14, pos.y);
+      ctx.lineTo(pos.x, pos.y + 18);
+      ctx.lineTo(pos.x - 14, pos.y);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   ctx.restore();
+
+  // 6f. Flashbang Blind Overlay if player is flashed
+  if (state.modeState === 'playing' && player && player.alive && player.blindTimer > 0) {
+    ctx.save();
+    ctx.fillStyle = `rgba(255, 255, 245, ${Math.min(0.88, player.blindTimer * 0.48)})`;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
 
   // 7. Custom Crosshair when actively playing on desktop
   if (state.modeState === 'playing' && !state.paused && !state.touch.enabled && state.mouse) {
@@ -310,6 +366,7 @@ function drawHealthPack(ctx, hp, cam, width, height, time) {
 }
 
 function drawZone(ctx, z, cam, width, height, time) {
+  if (z.kind === 'smoke') return; // Drawn in 2.5D smoke pass above actors
   const pos = worldToScreen(z.x, z.y, 0, cam, width, height);
   const pulse = 1 + 0.04 * Math.sin(time * 7);
   ctx.save();
@@ -707,12 +764,73 @@ function drawLob(ctx, l, cam, width, height) {
   ctx.fill();
 }
 
+function drawSmokeCloud(ctx, z, cam, width, height, time) {
+  const base = worldToScreen(z.x, z.y, 18, cam, width, height);
+  const fade = Math.min(1, z.life / 1.2);
+  ctx.save();
+  ctx.globalAlpha = 0.86 * fade;
+  const puffs = [
+    { ox: 0, oy: 0, r: z.radius * 0.85, c: '#334155' },
+    { ox: -z.radius * 0.38, oy: -10, r: z.radius * 0.56, c: '#475569' },
+    { ox: z.radius * 0.36, oy: -6, r: z.radius * 0.54, c: '#475569' },
+    { ox: 0, oy: -22 + Math.sin(time * 2.5) * 4, r: z.radius * 0.62, c: '#64748b' },
+  ];
+  for (const pf of puffs) {
+    ctx.fillStyle = pf.c;
+    ctx.beginPath();
+    ctx.ellipse(base.x + pf.ox, base.y + pf.oy, pf.r, pf.r * Y_SCALE, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawFogOfWar(ctx, player, state, cam, width, height) {
+  const poly = buildVisionPolygon(player, state);
+  if (poly.length < 3) return;
+
+  ctx.save();
+  // Even-odd fill: dark fog everywhere EXCEPT inside the raycasted Vision Cone
+  ctx.beginPath();
+  ctx.rect(-40, -40, width + 80, height + 80);
+  for (let i = 0; i < poly.length; i++) {
+    const sp = worldToScreen(poly[i].x, poly[i].y, 0, cam, width, height);
+    if (i === 0) ctx.moveTo(sp.x, sp.y);
+    else ctx.lineTo(sp.x, sp.y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(4, 8, 18, 0.72)';
+  ctx.fill('evenodd');
+
+  // Subtle tactical vision-cone perimeter edge
+  ctx.beginPath();
+  for (let i = 0; i < poly.length; i++) {
+    const sp = worldToScreen(poly[i].x, poly[i].y, 0, cam, width, height);
+    if (i === 0) ctx.moveTo(sp.x, sp.y);
+    else ctx.lineTo(sp.x, sp.y);
+  }
+  ctx.closePath();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawEffect(ctx, ef, cam, width, height) {
   const prog = 1 - ef.life / ef.maxLife;
   ctx.save();
   ctx.globalAlpha = Math.max(0, ef.life / ef.maxLife);
 
-  if (ef.kind === 'slash' || ef.kind === 'wave') {
+  if (ef.kind === 'recon') {
+    const p = worldToScreen(ef.x, ef.y, ef.z, cam, width, height);
+    const r = ef.radius * prog;
+    ctx.strokeStyle = ef.color;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, r, r * Y_SCALE, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.fill();
+  } else if (ef.kind === 'slash' || ef.kind === 'wave') {
     const r = ef.kind === 'wave' ? ef.radius * (0.25 + prog * 0.85) : ef.radius;
     const steps = 14;
     ctx.strokeStyle = ef.color;
@@ -838,9 +956,11 @@ export function renderMinimap(canvas, state) {
     ctx.fillRect(ob.x * sx, ob.y * sy, ob.w * sx, ob.h * sy);
   }
 
-  // Actors
+  // Actors (respect Fog of War on minimap!)
+  const player = state.actors.find(a => a.isPlayer);
   for (const a of state.actors) {
     if (!a.alive) continue;
+    if (player && !isActorVisibleToPlayer(a, player, state)) continue;
     ctx.fillStyle = a.isPlayer ? '#fde047' : (a.team === 'blue' ? '#38bdf8' : '#ef4444');
     ctx.beginPath();
     ctx.arc(a.x * sx, a.y * sy, a.isPlayer ? 4 : 3, 0, Math.PI * 2);

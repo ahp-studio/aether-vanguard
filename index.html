@@ -75,9 +75,10 @@
           <div class="footer-controls">
             <button id="btn-sound-toggle" class="icon-pill">🔊 Sound: ON</button>
             <button id="btn-touch-toggle" class="icon-pill">📱 Touch: AUTO</button>
-            <span class="version-tag">v1.1 • MOBILE + DESKTOP</span>
+            <button id="btn-fog-toggle" class="icon-pill">👁 Fog of War: ON</button>
+            <span class="version-tag">v1.2 • TACTICAL 2.5D</span>
           </div>
-          <div class="footer-hint">WASD / Twin-Stick • Mouse / Touch Fire • E / Shift / Q Abilities</div>
+          <div class="footer-hint">WASD / Twin-Stick • E / Shift / F Tactical / Q Ult</div>
         </footer>
       </div>
     </div>
@@ -270,6 +271,11 @@
             <div class="ability-name" id="ab2-name">Sprint</div>
             <div class="ability-cd" id="ab2-cd"></div>
           </div>
+          <div class="ability-slot tac-slot" id="slot-tac">
+            <div class="ability-key">F • TAC</div>
+            <div class="ability-name" id="tac-name">Smoke</div>
+            <div class="ability-cd" id="tac-cd"></div>
+          </div>
           <div class="ability-slot ult-slot" id="slot-ult">
             <div class="ability-key">Q</div>
             <div class="ult-ring-wrap">
@@ -305,6 +311,10 @@
             <button id="touch-btn-ab1" class="touch-btn ab1">
               <span class="tb-label" id="tb-ab1-name">SKILL</span>
               <span class="tb-cd" id="tb-ab1-cd"></span>
+            </button>
+            <button id="touch-btn-tac" class="touch-btn tac">
+              <span class="tb-label" id="tb-tac-name">SMOKE</span>
+              <span class="tb-cd" id="tb-tac-cd"></span>
             </button>
             <button id="touch-btn-ult" class="touch-btn ult">
               <span class="tb-ult-pct" id="tb-ult-pct">0%</span>

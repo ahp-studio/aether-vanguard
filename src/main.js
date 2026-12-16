@@ -1,6 +1,6 @@
 // Aether Vanguard — Entry Point, UI Controller & Main Loop
 
-import { HEROES, getHeroById } from './heroes.js';
+import { HEROES, getHeroById, getHeroTactical } from './heroes.js';
 import {
   createGameState,
   startMenuDemo,
@@ -10,6 +10,7 @@ import {
   stepGame,
   triggerAbility1,
   triggerAbility2,
+  triggerTactical,
   triggerUltimate,
 } from './engine.js';
 import {
@@ -149,6 +150,7 @@ function renderHeroDetails(hero) {
     <div class="stat-chip">RANGE<strong>${hero.primary.range}</strong></div>
   `;
 
+  const tac = getHeroTactical(hero);
   const abEl = document.getElementById('detail-abilities');
   abEl.innerHTML = `
     <div class="ability-item">
@@ -162,6 +164,10 @@ function renderHeroDetails(hero) {
     <div class="ability-item">
       <div class="ability-badge">SHIFT</div>
       <div><h4>${hero.ab2.name} <small style="color:#94a3b8">(${hero.ab2.cd}s CD)</small></h4><p>${hero.ab2.desc}</p></div>
+    </div>
+    <div class="ability-item">
+      <div class="ability-badge">F • TAC</div>
+      <div><h4>${tac.name} <small style="color:#94a3b8">(${tac.cd}s CD)</small></h4><p>${tac.desc}</p></div>
     </div>
     <div class="ability-item">
       <div class="ability-badge ult">ULT [Q]</div>
@@ -383,8 +389,15 @@ const bindTouchAction = (id, fn) => {
     if (player) fn(player);
   });
 };
+document.getElementById('btn-fog-toggle').addEventListener('click', () => {
+  sfx.playUi();
+  state.fogEnabled = !state.fogEnabled;
+  document.getElementById('btn-fog-toggle').textContent = state.fogEnabled ? '👁 Fog of War: ON' : '👁 Fog of War: OFF';
+});
+
 bindTouchAction('touch-btn-ab1', (p) => triggerAbility1(state, p));
 bindTouchAction('touch-btn-ab2', (p) => triggerAbility2(state, p));
+bindTouchAction('touch-btn-tac', (p) => triggerTactical(state, p));
 bindTouchAction('touch-btn-ult', (p) => triggerUltimate(state, p));
 bindTouchAction('touch-btn-reload', (p) => {
   if (p.ammo < p.hero.ammo && p.reloadTimer <= 0) {
@@ -470,6 +483,7 @@ window.addEventListener('keydown', (e) => {
   if (!player) return;
 
   if (e.code === 'KeyE') triggerAbility1(state, player);
+  if (e.code === 'KeyF') triggerTactical(state, player);
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') {
     e.preventDefault();
     triggerAbility2(state, player);
@@ -571,6 +585,13 @@ function updateHUD() {
   slot2.classList.toggle('ready', player.ab2Cd <= 0);
   document.getElementById('ab2-cd').textContent = player.ab2Cd > 0 ? player.ab2Cd.toFixed(1) : '';
 
+  const tac = getHeroTactical(player.hero);
+  document.getElementById('tac-name').textContent = tac.short;
+  const slotTac = document.getElementById('slot-tac');
+  slotTac.classList.toggle('on-cd', player.tacCd > 0);
+  slotTac.classList.toggle('ready', player.tacCd <= 0);
+  document.getElementById('tac-cd').textContent = player.tacCd > 0 ? player.tacCd.toFixed(1) : '';
+
   const ultPct = Math.floor(player.ultCharge);
   document.getElementById('ult-pct').textContent = ultPct >= 100 ? 'READY' : `${ultPct}%`;
   document.getElementById('ult-name').textContent = player.hero.ult.short;
@@ -594,6 +615,10 @@ function updateHUD() {
     document.getElementById('tb-ab2-name').textContent = player.hero.ab2.short;
     document.getElementById('tb-ab2-cd').textContent = player.ab2Cd > 0 ? player.ab2Cd.toFixed(1) : '';
     document.getElementById('touch-btn-ab2').classList.toggle('on-cd', player.ab2Cd > 0);
+
+    document.getElementById('tb-tac-name').textContent = tac.short;
+    document.getElementById('tb-tac-cd').textContent = player.tacCd > 0 ? player.tacCd.toFixed(1) : '';
+    document.getElementById('touch-btn-tac').classList.toggle('on-cd', player.tacCd > 0);
 
     document.getElementById('tb-ult-pct').textContent = ultPct >= 100 ? 'GO!' : `${ultPct}%`;
     document.getElementById('tb-ult-name').textContent = player.hero.ult.short;

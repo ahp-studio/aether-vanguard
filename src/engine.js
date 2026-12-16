@@ -1,6 +1,6 @@
 // Core 2.5D Hero Shooter Engine: Combat, 12-Hero Abilities, Z-Physics, and Squad AI
 
-import { HEROES, getHeroById } from './heroes.js';
+import { HEROES, getHeroById, getHeroTactical } from './heroes.js';
 import {
   ARENA_WIDTH,
   ARENA_HEIGHT,
@@ -34,6 +34,7 @@ export function createGameState() {
     projectiles: [],
     lobs: [],
     effects: [],
+    soundRipples: [],
     particles: [],
     zones: [],
     deployables: [],
@@ -41,6 +42,7 @@ export function createGameState() {
     killFeed: [],
     camera: { x: ARENA_WIDTH / 2, y: ARENA_HEIGHT / 2 },
     shake: 0,
+    fogEnabled: true,
     hitmarkerTimer: 0,
     bannerText: '',
     bannerTimer: 0,
@@ -82,8 +84,12 @@ export function createActor(heroId, team, isPlayer, spawnIdx) {
     fireCooldown: 0,
     ab1Cd: 0,
     ab2Cd: 0,
+    tacCd: 0,
     ultCharge: 0, // 0..100
     ultActiveTimer: 0,
+    revealedTimer: 0,
+    blindTimer: 0,
+    footstepTick: 0,
     barrierHp: 0,
     barrierTimer: 0,
     deflectTimer: 0,
@@ -135,6 +141,7 @@ export function startMenuDemo(state) {
   state.projectiles = [];
   state.lobs = [];
   state.effects = [];
+  state.soundRipples = [];
   state.particles = [];
   state.zones = [];
   state.deployables = [];
@@ -166,6 +173,7 @@ export function startMatch(state, heroId, gameMode, difficulty) {
   state.projectiles = [];
   state.lobs = [];
   state.effects = [];
+  state.soundRipples = [];
   state.particles = [];
   state.zones = [];
   state.deployables = [];
@@ -389,6 +397,18 @@ export function firePrimary(state, actor) {
 
   if (actor.isPlayer && state.modeState === 'playing') {
     sfx.playShoot(w.sound);
+  }
+  // Firing emits a sound ripple visible through Fog of War!
+  if (state.modeState === 'playing' && !actor.isPlayer) {
+    state.soundRipples.push({
+      x: actor.x,
+      y: actor.y,
+      maxR: 62,
+      color: actor.team === 'red' ? '#ef4444' : '#38bdf8',
+      life: 0.55,
+      maxLife: 0.55,
+      team: actor.team,
+    });
   }
 
   // Cyber Blade wide emerald slash wave (Kinetic Ult)
@@ -943,6 +963,66 @@ export function triggerAbility2(state, actor) {
   }
 }
 
+export function triggerTactical(state, actor) {
+  if (!actor.alive || actor.tacCd > 0 || actor.stasisTimer > 0 || actor.stunTimer > 0) return;
+  const tac = getHeroTactical(actor.hero);
+  actor.tacCd = tac.cd * (state.gameMode === 'practice' && actor.isPlayer ? 0.5 : 1);
+  if (actor.isPlayer) sfx.playAbility();
+
+  if (tac.id === 'recon') {
+    // Sweeping sonar scan ring revealing all enemies through walls, fog & smoke!
+    state.effects.push({
+      kind: 'recon',
+      x: actor.x,
+      y: actor.y,
+      z: 10,
+      radius: 620,
+      color: '#38bdf8',
+      life: 0.65,
+      maxLife: 0.65,
+    });
+    let revealedCount = 0;
+    for (const e of state.actors) {
+      if (!e.alive || e.team === actor.team) continue;
+      if (Math.hypot(e.x - actor.x, e.y - actor.y) <= 620) {
+        e.revealedTimer = Math.max(e.revealedTimer, 4.2);
+        revealedCount++;
+      }
+    }
+    if (actor.isPlayer) {
+      showBanner(state, revealedCount > 0 ? `RECON PULSE: ${revealedCount} HOSTILE${revealedCount > 1 ? 'S' : ''} DETECTED` : 'RECON PULSE: AREA CLEAR', 1.6);
+    }
+    return;
+  }
+
+  // Smoke Grenade or Flashbang — lobbed over cover to target location
+  let throwDist = 290;
+  if (actor.isPlayer && !state.touch.enabled) {
+    throwDist = Math.min(440, Math.max(70, Math.hypot(state.mouse.wx - actor.x, state.mouse.wy - actor.y)));
+  }
+  const tx = Math.max(60, Math.min(ARENA_WIDTH - 60, actor.x + Math.cos(actor.angle) * throwDist));
+  const ty = Math.max(60, Math.min(ARENA_HEIGHT - 60, actor.y + Math.sin(actor.angle) * throwDist));
+
+  state.lobs.push({
+    sx: actor.x,
+    sy: actor.y,
+    tx,
+    ty,
+    x: actor.x,
+    y: actor.y,
+    z: actor.z + 20,
+    t: 0,
+    duration: 0.42,
+    peakZ: 125,
+    tacKind: tac.id, // 'smoke' | 'flash'
+    splash: tac.id === 'smoke' ? 145 : 185,
+    damage: 0,
+    color: tac.id === 'smoke' ? '#94a3b8' : '#fef08a',
+    team: actor.team,
+    owner: actor,
+  });
+}
+
 export function triggerUltimate(state, actor) {
   if (!actor.alive || actor.ultCharge < 100 || actor.stasisTimer > 0 || actor.stunTimer > 0) return;
   actor.ultCharge = 0;
@@ -1113,12 +1193,38 @@ export function stepGame(state, dt) {
   // Update Projectiles
   updateProjectiles(state, clampedDt);
 
-  // Update Lobbed Thrower Bombs (arc over 3D walls!)
+  // Update Lobbed Thrower Bombs & Tactical Grenades (Smoke / Flashbang)
   for (let i = state.lobs.length - 1; i >= 0; i--) {
     const l = state.lobs[i];
     l.t += clampedDt / l.duration;
     if (l.t >= 1) {
-      explodeAt(state, l.tx, l.ty, 10, l.splash, l.damage, l.owner, l.color, 180);
+      if (l.tacKind === 'smoke') {
+        state.zones.push({
+          kind: 'smoke',
+          x: l.tx,
+          y: l.ty,
+          radius: l.splash,
+          color: '#64748b',
+          team: l.team,
+          owner: l.owner,
+          life: 6.5,
+          maxLife: 6.5,
+        });
+        spawnBurst(state, l.tx, l.ty, 22, '#cbd5e1', 18, 120);
+      } else if (l.tacKind === 'flash') {
+        spawnBurst(state, l.tx, l.ty, 24, '#ffffff', 24, 240);
+        if (l.owner && l.owner.isPlayer) sfx.playExplosion();
+        for (const a of state.actors) {
+          if (!a.alive || a.team === l.team) continue;
+          if (Math.hypot(a.x - l.tx, a.y - l.ty) <= l.splash) {
+            a.blindTimer = Math.max(a.blindTimer, 2.2);
+            a.slowTimer = Math.max(a.slowTimer, 1.5);
+            addFloatingText(state, a.x, a.y, a.z, 'BLINDED!', '#fef08a', 15);
+          }
+        }
+      } else {
+        explodeAt(state, l.tx, l.ty, 10, l.splash, l.damage, l.owner, l.color, 180);
+      }
       state.lobs.splice(i, 1);
     } else {
       l.x = l.sx + (l.tx - l.sx) * l.t;
@@ -1127,10 +1233,14 @@ export function stepGame(state, dt) {
     }
   }
 
-  // Update Slash / Wave / Beam VFX
+  // Update Slash / Wave / Beam / Recon VFX & Sound Ripples
   for (let i = state.effects.length - 1; i >= 0; i--) {
     state.effects[i].life -= clampedDt;
     if (state.effects[i].life <= 0) state.effects.splice(i, 1);
+  }
+  for (let i = state.soundRipples.length - 1; i >= 0; i--) {
+    state.soundRipples[i].life -= clampedDt;
+    if (state.soundRipples[i].life <= 0) state.soundRipples.splice(i, 1);
   }
 
   // Update Particles & Floating Text & Killfeed
@@ -1209,7 +1319,30 @@ function updateActor(state, actor, dt) {
   actor.fireCooldown = Math.max(0, actor.fireCooldown - dt);
   actor.ab1Cd = Math.max(0, actor.ab1Cd - dt);
   actor.ab2Cd = Math.max(0, actor.ab2Cd - dt);
+  actor.tacCd = Math.max(0, actor.tacCd - dt);
   actor.ultActiveTimer = Math.max(0, actor.ultActiveTimer - dt);
+  actor.revealedTimer = Math.max(0, actor.revealedTimer - dt);
+  actor.blindTimer = Math.max(0, actor.blindTimer - dt);
+
+  // Moving enemies emit subtle footstep sound ripples nearby
+  if (state.modeState === 'playing' && !actor.isPlayer && actor.isMoving) {
+    actor.footstepTick += dt;
+    if (actor.footstepTick >= 0.65) {
+      actor.footstepTick = 0;
+      const p = getPlayer(state);
+      if (p && p.alive && actor.team !== p.team && Math.hypot(actor.x - p.x, actor.y - p.y) < 420) {
+        state.soundRipples.push({
+          x: actor.x,
+          y: actor.y,
+          maxR: 36,
+          color: '#f87171',
+          life: 0.45,
+          maxLife: 0.45,
+          team: actor.team,
+        });
+      }
+    }
+  }
   actor.barrierTimer = Math.max(0, actor.barrierTimer - dt);
   if (actor.barrierTimer <= 0) actor.barrierHp = 0;
   actor.deflectTimer = Math.max(0, actor.deflectTimer - dt);
@@ -1477,8 +1610,8 @@ function runBotAI(state, actor, dt) {
     }
   }
 
-  // Combat aiming & firing
-  if (target && targetDist < actor.hero.primary.range * 1.05) {
+  // Combat aiming & firing (blinded bots miss wildly!)
+  if (target && targetDist < actor.hero.primary.range * 1.05 && actor.blindTimer <= 0) {
     const aimJitter = state.difficulty === 'easy' ? 0.24 : state.difficulty === 'hard' ? 0.05 : 0.13;
     const ideal = Math.atan2(target.y - actor.y, target.x - actor.x);
     actor.angle = ideal + Math.sin(state.time * 4 + actor.id) * aimJitter;
@@ -1492,6 +1625,9 @@ function runBotAI(state, actor, dt) {
     }
     if (actor.ab2Cd <= 0 && Math.random() < dt * 0.55) {
       triggerAbility2(state, actor);
+    }
+    if (actor.tacCd <= 0 && targetDist < 440 && Math.random() < dt * 0.35) {
+      triggerTactical(state, actor);
     }
     if (actor.ultCharge >= 100 && targetDist < 520 && Math.random() < dt * 0.9) {
       triggerUltimate(state, actor);
