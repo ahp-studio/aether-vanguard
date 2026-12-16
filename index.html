@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AETHER VANGUARD — 2.5D Hero Shooter</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Fullscreen 2.5D Game Canvas (also renders animated backdrop in menus) -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- MAIN MENU OVERLAY -->
+    <div id="screen-menu" class="screen active">
+      <div class="menu-backdrop-gradient"></div>
+      <div class="menu-layout">
+        <header class="menu-header">
+          <div class="brand-badge">PROTOCOL // 2.5D TACTICAL ARENA</div>
+          <h1 class="game-title">AETHER <span>VANGUARD</span></h1>
+          <p class="game-subtitle">12 Unique Heroes • Real-Time 2.5D Vertical Combat • 4v4 Squad AI</p>
+        </header>
+
+        <div class="menu-body">
+          <nav class="menu-nav">
+            <button id="btn-play" class="menu-btn primary">
+              <span class="btn-icon">▶</span>
+              <span class="btn-text">
+                <strong>PLAY MATCH</strong>
+                <small>Jump into 4v4 Hero Combat</small>
+              </span>
+            </button>
+            <button id="btn-heroes" class="menu-btn">
+              <span class="btn-icon">◈</span>
+              <span class="btn-text">
+                <strong>HERO ROSTER (12)</strong>
+                <small>Inspect abilities &amp; select main</small>
+              </span>
+            </button>
+            <button id="btn-modes" class="menu-btn">
+              <span class="btn-icon">◎</span>
+              <span class="btn-text">
+                <strong>GAME MODE</strong>
+                <small id="menu-mode-label">Control Point • 4v4</small>
+              </span>
+            </button>
+            <button id="btn-howto" class="menu-btn">
+              <span class="btn-icon">?</span>
+              <span class="btn-text">
+                <strong>CONTROLS &amp; GUIDE</strong>
+                <small>Keybinds &amp; 2.5D mechanics</small>
+              </span>
+            </button>
+          </nav>
+
+          <aside class="menu-featured-hero" id="menu-featured-card">
+            <div class="featured-label">SELECTED HERO</div>
+            <div class="featured-portrait-wrap">
+              <canvas id="menu-hero-preview" width="220" height="220"></canvas>
+            </div>
+            <div class="featured-info">
+              <span class="role-pill" id="featured-role">STRIKER</span>
+              <h2 id="featured-name">VIPER</h2>
+              <p id="featured-tagline">Tactical burst rifleman with helix rockets &amp; auto-aim visor.</p>
+            </div>
+          </aside>
+        </div>
+
+        <footer class="menu-footer">
+          <div class="footer-controls">
+            <button id="btn-sound-toggle" class="icon-pill">🔊 Sound: ON</button>
+            <span class="version-tag">v1.0 • 60FPS 2.5D ENGINE</span>
+          </div>
+          <div class="footer-hint">WASD Move • Mouse Aim &amp; Shoot • E / Shift Abilities • Q Ultimate</div>
+        </footer>
+      </div>
+    </div>
+
+    <!-- HERO SELECT / ROSTER SCREEN -->
+    <div id="screen-heroes" class="screen">
+      <div class="panel-shell">
+        <div class="panel-header">
+          <div>
+            <div class="brand-badge">SELECT YOUR CHAMPION</div>
+            <h2 class="panel-title">HERO ROSTER <span class="count-badge">12 HEROES</span></h2>
+          </div>
+          <div class="role-filters" id="role-filters">
+            <button class="filter-btn active" data-role="ALL">All (12)</button>
+            <button class="filter-btn" data-role="VANGUARD">Vanguard</button>
+            <button class="filter-btn" data-role="STRIKER">Striker</button>
+            <button class="filter-btn" data-role="FLANKER">Flanker</button>
+            <button class="filter-btn" data-role="SUPPORT">Support</button>
+          </div>
+          <button id="btn-heroes-back" class="ghost-btn">← BACK</button>
+        </div>
+
+        <div class="heroes-content">
+          <div class="hero-grid" id="hero-grid"></div>
+
+          <div class="hero-detail-panel" id="hero-detail">
+            <div class="detail-top">
+              <canvas id="detail-hero-canvas" width="160" height="160"></canvas>
+              <div class="detail-title-block">
+                <span class="role-pill" id="detail-role">STRIKER</span>
+                <h3 id="detail-name">VIPER</h3>
+                <p id="detail-desc">Versatile frontline assault operative.</p>
+                <div class="detail-stats" id="detail-stats"></div>
+              </div>
+            </div>
+
+            <div class="abilities-list" id="detail-abilities"></div>
+
+            <div class="detail-actions">
+              <button id="btn-lock-play" class="menu-btn primary compact">LOCK IN &amp; DEPLOY ▶</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME MODE MODAL -->
+    <div id="screen-modes" class="screen modal-screen">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>SELECT GAME MODE</h2>
+          <button id="btn-modes-close" class="ghost-btn">✕</button>
+        </div>
+        <div class="mode-cards" id="mode-cards">
+          <div class="mode-card active" data-mode="control">
+            <div class="mode-icon">◎</div>
+            <h3>CONTROL POINT (4v4)</h3>
+            <p>Capture and hold the central Aether Core to reach 100% progress. Contested zones halt capture!</p>
+            <span class="mode-meta">Objective • 8 Heroes • Team AI</span>
+          </div>
+          <div class="mode-card" data-mode="tdm">
+            <div class="mode-icon">⚔</div>
+            <h3>TEAM DEATHMATCH (4v4)</h3>
+            <p>First squad to 25 eliminations wins. Fast respawns, high-intensity brawling around 3D cover.</p>
+            <span class="mode-meta">Elimination • First to 25</span>
+          </div>
+          <div class="mode-card" data-mode="practice">
+            <div class="mode-icon">✦</div>
+            <h3>TRAINING ARENA (1v3)</h3>
+            <p>Test any hero's weapons, 2.5D jumps, and ultimates against patrolling practice bots with fast cooldowns.</p>
+            <span class="mode-meta">Sandbox • Fast Ult Charge</span>
+          </div>
+        </div>
+        <div class="difficulty-row">
+          <span>AI DIFFICULTY:</span>
+          <div class="diff-pills" id="diff-pills">
+            <button class="filter-btn" data-diff="easy">Recruit</button>
+            <button class="filter-btn active" data-diff="normal">Tactical</button>
+            <button class="filter-btn" data-diff="hard">Apex</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HOW TO PLAY MODAL -->
+    <div id="screen-howto" class="screen modal-screen">
+      <div class="modal-card wide">
+        <div class="modal-header">
+          <h2>CONTROLS &amp; 2.5D MECHANICS</h2>
+          <button id="btn-howto-close" class="ghost-btn">✕</button>
+        </div>
+        <div class="howto-grid">
+          <div class="howto-section">
+            <h3>CONTROLS</h3>
+            <ul class="key-list">
+              <li><kbd>W A S D</kbd> <span>Move Hero across the 2.5D arena</span></li>
+              <li><kbd>Mouse</kbd> <span>Aim directional reticle</span></li>
+              <li><kbd>Left Click</kbd> <span>Primary Weapon Fire (hold for auto)</span></li>
+              <li><kbd>Right Click</kbd> or <kbd>E</kbd> <span>Ability 1 (Tactical / Shield / Trap)</span></li>
+              <li><kbd>Shift</kbd> or <kbd>Space</kbd> <span>Ability 2 (Dash / Jump Jets / Mobility)</span></li>
+              <li><kbd>Q</kbd> <span>Ultimate Ability (charges from combat)</span></li>
+              <li><kbd>R</kbd> <span>Manual Reload</span></li>
+              <li><kbd>H</kbd> <span>Swap Hero mid-match</span></li>
+              <li><kbd>Tab</kbd> <span>Hold for Live Scoreboard</span></li>
+              <li><kbd>Esc</kbd> <span>Pause Menu</span></li>
+            </ul>
+          </div>
+          <div class="howto-section">
+            <h3>2.5D VERTICALITY &amp; COVER</h3>
+            <p>Aether Vanguard features true 2.5D elevation and extruded 3D cover:</p>
+            <ul class="tip-list">
+              <li><strong>3D Cover &amp; Line of Sight:</strong> Pillars and walls block ground projectiles. Walk behind tall blocks to take cover.</li>
+              <li><strong>Vertical Elevation (Z-Axis):</strong> Heroes like <em>Valkyrie</em>, <em>Spectre</em>, <em>Aegis</em>, and <em>Titan</em> launch high into the air, shooting over low cover while casting ground shadows.</li>
+              <li><strong>Health Packs:</strong> Glowing green medkits spawn on the flanks and restore 120 HP.</li>
+              <li><strong>Team Roles:</strong> Vanguards soak damage, Strikers burst targets, Flankers dive backlines, and Supports heal &amp; buff allies.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- IN-GAME HUD -->
+    <div id="hud" class="hud hidden">
+      <!-- Top Match Bar -->
+      <div class="hud-top">
+        <div class="team-score blue">
+          <span class="team-label">ALLIES</span>
+          <strong id="hud-score-blue">0%</strong>
+        </div>
+        <div class="match-center">
+          <div id="hud-objective-badge" class="objective-badge">CAPTURE THE CORE</div>
+          <div id="hud-timer" class="match-timer">03:00</div>
+        </div>
+        <div class="team-score red">
+          <strong id="hud-score-red">0%</strong>
+          <span class="team-label">ENEMIES</span>
+        </div>
+      </div>
+
+      <!-- Top-Right Kill Feed & Minimap -->
+      <div class="hud-right-col">
+        <canvas id="minimap-canvas" width="164" height="120"></canvas>
+        <div id="kill-feed" class="kill-feed"></div>
+      </div>
+
+      <!-- Center Announcements / Respawn Banner -->
+      <div id="hud-banner" class="hud-banner hidden"></div>
+      <div id="respawn-overlay" class="respawn-overlay hidden">
+        <div class="respawn-card">
+          <div class="respawn-title">ELIMINATED</div>
+          <div id="respawn-killer" class="respawn-killer">Eliminated by VIPER</div>
+          <div class="respawn-timer">Respawning in <span id="respawn-seconds">4.0</span>s</div>
+          <button id="btn-respawn-swap" class="ghost-btn">PRESS H — SWAP HERO</button>
+        </div>
+      </div>
+
+      <!-- Bottom HUD: Hero Status, Abilities, Ult, Ammo -->
+      <div class="hud-bottom">
+        <div class="hud-hero-card">
+          <div class="hud-hero-meta">
+            <span id="hud-hero-name">VIPER</span>
+            <span id="hud-hero-role" class="role-pill small">STRIKER</span>
+          </div>
+          <div class="hp-bar-wrap">
+            <div id="hud-hp-fill" class="hp-bar-fill"></div>
+            <div id="hud-shield-fill" class="shield-bar-fill"></div>
+            <span id="hud-hp-text" class="hp-text">220 / 220</span>
+          </div>
+          <div class="hud-kda">
+            <span>ELIMS: <strong id="hud-elims">0</strong></span>
+            <span>DEATHS: <strong id="hud-deaths">0</strong></span>
+            <span>DMG: <strong id="hud-dmg">0</strong></span>
+          </div>
+        </div>
+
+        <div class="hud-abilities">
+          <div class="ability-slot" id="slot-ab1">
+            <div class="ability-key">E / RMB</div>
+            <div class="ability-name" id="ab1-name">Helix</div>
+            <div class="ability-cd" id="ab1-cd"></div>
+          </div>
+          <div class="ability-slot" id="slot-ab2">
+            <div class="ability-key">SHIFT</div>
+            <div class="ability-name" id="ab2-name">Sprint</div>
+            <div class="ability-cd" id="ab2-cd"></div>
+          </div>
+          <div class="ability-slot ult-slot" id="slot-ult">
+            <div class="ability-key">Q</div>
+            <div class="ult-ring-wrap">
+              <span id="ult-pct">0%</span>
+            </div>
+            <div class="ability-name" id="ult-name">Visor</div>
+          </div>
+        </div>
+
+        <div class="hud-ammo-card">
+          <div class="ammo-label">WEAPON</div>
+          <div class="ammo-count">
+            <span id="hud-ammo">24</span><small id="hud-ammo-max">/24</small>
+          </div>
+          <div id="hud-reload-hint" class="reload-hint">[R] Reload • [H] Swap</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCOREBOARD OVERLAY (Hold TAB) -->
+    <div id="scoreboard" class="scoreboard hidden">
+      <div class="scoreboard-card">
+        <h3>MATCH SCOREBOARD</h3>
+        <div class="scoreboard-teams">
+          <div class="sb-team blue">
+            <h4>ALLIED SQUAD</h4>
+            <table id="sb-blue-table"></table>
+          </div>
+          <div class="sb-team red">
+            <h4>ENEMY SQUAD</h4>
+            <table id="sb-red-table"></table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MENU -->
+    <div id="screen-pause" class="screen modal-screen">
+      <div class="modal-card narrow">
+        <h2>MATCH PAUSED</h2>
+        <div class="pause-actions">
+          <button id="btn-resume" class="menu-btn primary compact">RESUME MATCH</button>
+          <button id="btn-pause-swap" class="menu-btn compact">SWAP HERO (H)</button>
+          <button id="btn-pause-sound" class="menu-btn compact">🔊 TOGGLE SOUND</button>
+          <button id="btn-pause-quit" class="menu-btn danger compact">RETURN TO MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VICTORY / DEFEAT OVERLAY -->
+    <div id="screen-gameover" class="screen modal-screen">
+      <div class="modal-card">
+        <div id="gameover-badge" class="gameover-badge">VICTORY</div>
+        <h2 id="gameover-title">AETHER CORE SECURED</h2>
+        <p id="gameover-subtitle">Your squad dominated the arena.</p>
+        <div class="gameover-stats" id="gameover-stats"></div>
+        <div class="gameover-actions">
+          <button id="btn-play-again" class="menu-btn primary compact">PLAY AGAIN ▶</button>
+          <button id="btn-gameover-heroes" class="menu-btn compact">CHANGE HERO</button>
+          <button id="btn-gameover-menu" class="menu-btn compact">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
