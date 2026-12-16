@@ -1,0 +1,10 @@
+{
+  "name": "Aether Vanguard — 2.5D Hero Shooter",
+  "short_name": "Aether Vanguard",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#060a14",
+  "theme_color": "#060a14",
+  "description": "Fast-paced 2.5D Hero Shooter with 12 playable heroes and 4v4 squad AI."
+}

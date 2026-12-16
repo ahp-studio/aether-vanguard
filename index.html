@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060a14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.json" />
   <title>AETHER VANGUARD — 2.5D Hero Shooter</title>
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
@@ -69,9 +74,10 @@
         <footer class="menu-footer">
           <div class="footer-controls">
             <button id="btn-sound-toggle" class="icon-pill">🔊 Sound: ON</button>
-            <span class="version-tag">v1.0 • 60FPS 2.5D ENGINE</span>
+            <button id="btn-touch-toggle" class="icon-pill">📱 Touch: AUTO</button>
+            <span class="version-tag">v1.1 • MOBILE + DESKTOP</span>
           </div>
-          <div class="footer-hint">WASD Move • Mouse Aim &amp; Shoot • E / Shift Abilities • Q Ultimate</div>
+          <div class="footer-hint">WASD / Twin-Stick • Mouse / Touch Fire • E / Shift / Q Abilities</div>
         </footer>
       </div>
     </div>
@@ -195,6 +201,12 @@
 
     <!-- IN-GAME HUD -->
     <div id="hud" class="hud hidden">
+      <!-- Top-Left Quick Touch Actions (Pause & Swap) -->
+      <div class="hud-top-left">
+        <button id="btn-hud-pause" class="hud-mini-btn" aria-label="Pause">⏸</button>
+        <button id="btn-hud-swap" class="hud-mini-btn" aria-label="Swap Hero">⇄ HERO</button>
+      </div>
+
       <!-- Top Match Bar -->
       <div class="hud-top">
         <div class="team-score blue">
@@ -273,6 +285,39 @@
             <span id="hud-ammo">24</span><small id="hud-ammo-max">/24</small>
           </div>
           <div id="hud-reload-hint" class="reload-hint">[R] Reload • [H] Swap</div>
+        </div>
+      </div>
+
+      <!-- MOBILE / TOUCH TWIN-STICK CONTROLS -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div id="joy-move-zone" class="joy-zone left">
+          <div class="joy-base" id="joy-move-base">
+            <div class="joy-knob" id="joy-move-knob"></div>
+          </div>
+        </div>
+
+        <div class="touch-right-cluster">
+          <div class="touch-ability-arc">
+            <button id="touch-btn-ab2" class="touch-btn ab2">
+              <span class="tb-label" id="tb-ab2-name">DASH</span>
+              <span class="tb-cd" id="tb-ab2-cd"></span>
+            </button>
+            <button id="touch-btn-ab1" class="touch-btn ab1">
+              <span class="tb-label" id="tb-ab1-name">SKILL</span>
+              <span class="tb-cd" id="tb-ab1-cd"></span>
+            </button>
+            <button id="touch-btn-ult" class="touch-btn ult">
+              <span class="tb-ult-pct" id="tb-ult-pct">0%</span>
+              <span class="tb-label" id="tb-ult-name">ULT</span>
+            </button>
+            <button id="touch-btn-reload" class="touch-btn rld">↻</button>
+          </div>
+
+          <div id="joy-aim-zone" class="joy-zone right">
+            <div class="joy-base aim" id="joy-aim-base">
+              <div class="joy-knob aim" id="joy-aim-knob">◎</div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

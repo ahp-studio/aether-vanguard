@@ -248,6 +248,142 @@ function toggleSoundUI() {
 document.getElementById('btn-sound-toggle').addEventListener('click', toggleSoundUI);
 document.getElementById('btn-pause-sound').addEventListener('click', toggleSoundUI);
 
+// --- MOBILE / TOUCH CONTROLS ---
+const touchControlsEl = document.getElementById('touch-controls');
+const touchToggleBtn = document.getElementById('btn-touch-toggle');
+let touchPref = 'auto'; // 'auto' | 'on' | 'off'
+
+function isCoarseTouchDevice() {
+  return window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+}
+
+function syncTouchMode() {
+  const active = touchPref === 'on' || (touchPref === 'auto' && isCoarseTouchDevice());
+  state.touch.enabled = active;
+  touchControlsEl.classList.toggle('hidden', !active);
+  document.body.classList.toggle('touch-mode', active);
+  touchToggleBtn.textContent = `📱 Touch: ${touchPref.toUpperCase()}`;
+}
+
+touchToggleBtn.addEventListener('click', () => {
+  sfx.playUi();
+  touchPref = touchPref === 'auto' ? 'on' : touchPref === 'on' ? 'off' : 'auto';
+  syncTouchMode();
+});
+window.addEventListener('resize', syncTouchMode);
+syncTouchMode();
+
+// Top-left HUD quick buttons for mobile Pause & Swap
+document.getElementById('btn-hud-pause').addEventListener('click', () => {
+  if (state.modeState !== 'playing') return;
+  sfx.playUi();
+  state.paused = true;
+  showScreen('pause');
+});
+document.getElementById('btn-hud-swap').addEventListener('click', () => {
+  if (state.modeState !== 'playing') return;
+  openHeroSelect('ingame');
+});
+
+// Multi-touch virtual joystick helper
+function bindJoystick(zoneEl, knobEl, onMove, onRelease) {
+  let activeId = null;
+  let cx = 0;
+  let cy = 0;
+  const maxR = 44;
+
+  const updateStick = (clientX, clientY) => {
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, maxR);
+    const ang = Math.atan2(dy, dx);
+    const nx = dist > 0 ? Math.cos(ang) * (clamped / maxR) : 0;
+    const ny = dist > 0 ? Math.sin(ang) * (clamped / maxR) : 0;
+    knobEl.style.transform = `translate(${nx * maxR}px, ${ny * maxR}px)`;
+    onMove(nx, ny, dist / maxR, ang);
+  };
+
+  zoneEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sfx.init();
+    if (activeId !== null) return;
+    activeId = e.pointerId;
+    zoneEl.setPointerCapture(e.pointerId);
+    const rect = zoneEl.getBoundingClientRect();
+    cx = rect.left + rect.width / 2;
+    cy = rect.top + rect.height / 2;
+    updateStick(e.clientX, e.clientY);
+  });
+
+  zoneEl.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== activeId) return;
+    e.preventDefault();
+    updateStick(e.clientX, e.clientY);
+  });
+
+  const end = (e) => {
+    if (e.pointerId !== activeId) return;
+    activeId = null;
+    knobEl.style.transform = 'translate(0px, 0px)';
+    onRelease();
+  };
+  zoneEl.addEventListener('pointerup', end);
+  zoneEl.addEventListener('pointercancel', end);
+}
+
+bindJoystick(
+  document.getElementById('joy-move-zone'),
+  document.getElementById('joy-move-knob'),
+  (nx, ny) => {
+    state.touch.moveX = nx;
+    state.touch.moveY = ny;
+  },
+  () => {
+    state.touch.moveX = 0;
+    state.touch.moveY = 0;
+  }
+);
+
+bindJoystick(
+  document.getElementById('joy-aim-zone'),
+  document.getElementById('joy-aim-knob'),
+  (nx, ny, mag, ang) => {
+    state.touch.firing = true;
+    if (mag > 0.16) {
+      state.touch.aimActive = true;
+      state.touch.aimAngle = ang;
+    } else {
+      // Quick tap / small center hold auto-aims at nearest enemy
+      state.touch.aimActive = false;
+    }
+  },
+  () => {
+    state.touch.firing = false;
+    state.touch.aimActive = false;
+  }
+);
+
+// Touch Ability Buttons
+const bindTouchAction = (id, fn) => {
+  const el = document.getElementById(id);
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sfx.init();
+    if (state.modeState !== 'playing' || state.paused) return;
+    const player = getPlayer(state);
+    if (player) fn(player);
+  });
+};
+bindTouchAction('touch-btn-ab1', (p) => triggerAbility1(state, p));
+bindTouchAction('touch-btn-ab2', (p) => triggerAbility2(state, p));
+bindTouchAction('touch-btn-ult', (p) => triggerUltimate(state, p));
+bindTouchAction('touch-btn-reload', (p) => {
+  if (p.ammo < p.hero.ammo && p.reloadTimer <= 0) {
+    p.reloadTimer = p.hero.reloadTime;
+  }
+});
+
 // Pause & Respawn & Game Over buttons
 document.getElementById('btn-resume').addEventListener('click', () => {
   sfx.playUi();
@@ -435,6 +571,21 @@ function updateHUD() {
   // Ammo
   document.getElementById('hud-ammo').textContent = player.reloadTimer > 0 ? 'RLD' : player.ammo;
   document.getElementById('hud-ammo-max').textContent = `/${player.hero.ammo}`;
+
+  // Sync Touch Ability Button Labels & Cooldowns
+  if (state.touch.enabled) {
+    document.getElementById('tb-ab1-name').textContent = player.hero.ab1.short;
+    document.getElementById('tb-ab1-cd').textContent = player.ab1Cd > 0 ? player.ab1Cd.toFixed(1) : '';
+    document.getElementById('touch-btn-ab1').classList.toggle('on-cd', player.ab1Cd > 0);
+
+    document.getElementById('tb-ab2-name').textContent = player.hero.ab2.short;
+    document.getElementById('tb-ab2-cd').textContent = player.ab2Cd > 0 ? player.ab2Cd.toFixed(1) : '';
+    document.getElementById('touch-btn-ab2').classList.toggle('on-cd', player.ab2Cd > 0);
+
+    document.getElementById('tb-ult-pct').textContent = ultPct >= 100 ? 'GO!' : `${ultPct}%`;
+    document.getElementById('tb-ult-name').textContent = player.hero.ult.short;
+    document.getElementById('touch-btn-ult').classList.toggle('ult-ready', ultPct >= 100);
+  }
 
   // Banner
   const bannerEl = document.getElementById('hud-banner');

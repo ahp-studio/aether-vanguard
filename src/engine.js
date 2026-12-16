@@ -43,6 +43,7 @@ export function createGameState() {
     bannerText: '',
     bannerTimer: 0,
     mouse: { sx: 0, sy: 0, wx: ARENA_WIDTH / 2, wy: ARENA_HEIGHT / 2, down: false },
+    touch: { enabled: false, moveX: 0, moveY: 0, aimActive: false, aimAngle: 0, firing: false },
     keys: {},
     selectedHeroId: 'viper',
     winner: null,
@@ -947,8 +948,12 @@ export function stepGame(state, dt) {
   if (state.modeState === 'playing') {
     const player = getPlayer(state);
     if (player) {
-      const lookX = player.alive ? (state.mouse.wx - player.x) * 0.14 : 0;
-      const lookY = player.alive ? (state.mouse.wy - player.y) * 0.14 : 0;
+      const lookX = player.alive
+        ? (state.touch.enabled ? Math.cos(player.angle) * 55 : (state.mouse.wx - player.x) * 0.14)
+        : 0;
+      const lookY = player.alive
+        ? (state.touch.enabled ? Math.sin(player.angle) * 45 : (state.mouse.wy - player.y) * 0.14)
+        : 0;
       const tx = Math.max(360, Math.min(ARENA_WIDTH - 360, player.x + lookX));
       const ty = Math.max(260, Math.min(ARENA_HEIGHT - 260, player.y + lookY));
       state.camera.x += (tx - state.camera.x) * Math.min(1, clampedDt * 7.5);
@@ -1063,8 +1068,32 @@ function updateActor(state, actor, dt) {
       if (state.keys['KeyS'] || state.keys['ArrowDown']) my += 1;
       if (state.keys['KeyA'] || state.keys['ArrowLeft']) mx -= 1;
       if (state.keys['KeyD'] || state.keys['ArrowRight']) mx += 1;
-      actor.angle = Math.atan2(state.mouse.wy - actor.y, state.mouse.wx - actor.x);
-      if (state.mouse.down) firePrimary(state, actor);
+
+      if (state.touch.enabled) {
+        if (Math.hypot(state.touch.moveX, state.touch.moveY) > 0.08) {
+          mx = state.touch.moveX;
+          my = state.touch.moveY;
+        }
+        if (state.touch.aimActive) {
+          actor.angle = state.touch.aimAngle;
+        } else if (Math.hypot(mx, my) > 0.15) {
+          // Face nearest enemy in range if moving, otherwise face movement direction
+          let nearest = null;
+          let bestD = 520;
+          for (const e of state.actors) {
+            if (!e.alive || e.team === actor.team) continue;
+            const d = Math.hypot(e.x - actor.x, e.y - actor.y);
+            if (d < bestD) { bestD = d; nearest = e; }
+          }
+          actor.angle = nearest
+            ? Math.atan2(nearest.y - actor.y, nearest.x - actor.x)
+            : Math.atan2(my, mx);
+        }
+        if (state.touch.firing) firePrimary(state, actor);
+      } else {
+        actor.angle = Math.atan2(state.mouse.wy - actor.y, state.mouse.wx - actor.x);
+        if (state.mouse.down) firePrimary(state, actor);
+      }
     } else {
       const aiMove = runBotAI(state, actor, dt);
       mx = aiMove.mx;

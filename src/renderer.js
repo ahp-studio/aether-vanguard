@@ -110,8 +110,8 @@ export function renderGame(ctx, state, width, height) {
 
   ctx.restore();
 
-  // 7. Custom Crosshair when actively playing
-  if (state.modeState === 'playing' && !state.paused && state.mouse) {
+  // 7. Custom Crosshair when actively playing on desktop
+  if (state.modeState === 'playing' && !state.paused && !state.touch.enabled && state.mouse) {
     drawCrosshair(ctx, state.mouse.sx, state.mouse.sy, state.hitmarkerTimer);
   }
 }
