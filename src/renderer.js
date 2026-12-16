@@ -47,6 +47,32 @@ export function renderGame(ctx, state, width, height) {
     drawZone(ctx, z, cam, width, height, state.time);
   }
 
+  // 2b. Brawl Stars-style Ground Aim & Range Telegraph for Player
+  if (state.modeState === 'playing') {
+    const player = state.actors.find(a => a.isPlayer && a.alive);
+    if (player) drawAimTelegraph(ctx, player, state, cam, width, height);
+  }
+
+  // 2c. Ground Landing Rings for Lobbed Thrower Bombs
+  for (const l of state.lobs) {
+    const land = worldToScreen(l.tx, l.ty, 0, cam, width, height);
+    ctx.save();
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.14)';
+    ctx.strokeStyle = l.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(land.x, land.y, l.splash, l.splash * Y_SCALE, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Shrinking fill ring showing detonation progress
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = l.color;
+    ctx.beginPath();
+    ctx.ellipse(land.x, land.y, l.splash * l.t, l.splash * l.t * Y_SCALE, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // 3. Collect all Y-sorted 2.5D renderables
   const renderList = [];
 
@@ -84,9 +110,15 @@ export function renderGame(ctx, state, width, height) {
     item.draw();
   }
 
-  // 4. Projectiles (drawn above ground with altitude shadows)
+  // 4. Projectiles & Lobbed Bombs & Slash/Wave/Beam Effects
   for (const p of state.projectiles) {
     drawProjectile(ctx, p, cam, width, height);
+  }
+  for (const l of state.lobs) {
+    drawLob(ctx, l, cam, width, height);
+  }
+  for (const ef of state.effects) {
+    drawEffect(ctx, ef, cam, width, height);
   }
 
   // 5. Particles & Effects
@@ -504,23 +536,215 @@ export function drawHeroModel(ctx, cx, cy, hero, angle, r, actor, time) {
   ctx.arc(vx, headY + vy, 4.2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Directional 2.5D Weapon
-  const wx = Math.cos(angle) * (r + 12);
-  const wy = Math.sin(angle) * (r + 12) * 0.72;
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = hero.visual === 'heavy' || hero.visual === 'mech' ? 6 : 4;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(Math.cos(angle) * 6, -height * 0.55 + Math.sin(angle) * 4);
-  ctx.lineTo(wx, -height * 0.55 + wy);
-  ctx.stroke();
+  // Directional 2.5D Held Weapon (unique per archetype!)
+  const wm = hero.weaponModel || 'rifle';
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const handX = cos * 8;
+  const handY = -height * 0.55 + sin * 5;
+  const tipX = cos * (r + 14);
+  const tipY = -height * 0.55 + sin * (r + 14) * 0.72;
 
-  // Glowing muzzle tip
-  ctx.fillStyle = hero.accent;
+  ctx.lineCap = 'round';
+  if (wm === 'hammer') {
+    // Heavy Energy Great-Hammer
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(handX, handY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(tipX, tipY);
+    ctx.rotate(angle);
+    ctx.fillStyle = hero.accent;
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(-5, -13, 12, 26);
+    ctx.strokeRect(-5, -13, 12, 26);
+    ctx.restore();
+  } else if (wm === 'katana') {
+    // Glowing Cyber Katana Blade
+    const bladeX = cos * (r + 22);
+    const bladeY = -height * 0.55 + sin * (r + 22) * 0.72;
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(handX, handY);
+    ctx.lineTo(bladeX, bladeY);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+  } else if (wm === 'staff') {
+    // Radiant Sun Staff with floating orb
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(handX, handY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (wm === 'guitar') {
+    // Sonic Synthesizer / Bass
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(handX, handY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (wm === 'mortar') {
+    // Wide Artillery Lobber Tube
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(handX, handY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Rifle / Sniper / SMG / Rocket / Mech / Sprayer
+    const len = wm === 'sniper' ? r + 20 : r + 12;
+    const wx = cos * len;
+    const wy = sin * len * 0.72;
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = (hero.visual === 'heavy' || hero.visual === 'mech' || wm === 'rocket') ? 6 : 4;
+    ctx.beginPath();
+    ctx.moveTo(handX, handY);
+    ctx.lineTo(wx, -height * 0.55 + wy);
+    ctx.stroke();
+    ctx.fillStyle = hero.accent;
+    ctx.beginPath();
+    ctx.arc(wx, -height * 0.55 + wy, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawAimTelegraph(ctx, player, state, cam, width, height) {
+  const w = player.hero.primary;
+  const origin = worldToScreen(player.x, player.y, 0, cam, width, height);
+  const ang = player.angle;
+
+  ctx.save();
+  ctx.globalAlpha = state.touch.aimActive ? 0.32 : 0.16;
+  ctx.fillStyle = w.projColor || '#38bdf8';
+  ctx.strokeStyle = w.projColor || '#38bdf8';
+  ctx.lineWidth = 2;
+
+  if (w.type === 'melee' || w.type === 'cone' || w.type === 'wave') {
+    // Translucent Brawl Stars fan/cone arc on the ground
+    const arc = w.arc || 0.5;
+    const steps = 16;
+    ctx.beginPath();
+    ctx.moveTo(origin.x, origin.y);
+    for (let i = 0; i <= steps; i++) {
+      const a = ang - arc + (arc * 2 * i) / steps;
+      const p = worldToScreen(player.x + Math.cos(a) * w.range, player.y + Math.sin(a) * w.range, 0, cam, width, height);
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha *= 1.8;
+    ctx.stroke();
+  } else if (w.type === 'lob') {
+    const dist = state.touch.enabled
+      ? w.range * 0.78
+      : Math.min(w.range, Math.max(90, Math.hypot(state.mouse.wx - player.x, state.mouse.wy - player.y)));
+    const land = worldToScreen(player.x + Math.cos(ang) * dist, player.y + Math.sin(ang) * dist, 0, cam, width, height);
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(origin.x, origin.y);
+    ctx.lineTo(land.x, land.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.ellipse(land.x, land.y, w.splash || 80, (w.splash || 80) * Y_SCALE, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // Sleek directional aim lane up to hero range
+    const end = worldToScreen(player.x + Math.cos(ang) * w.range, player.y + Math.sin(ang) * w.range, 0, cam, width, height);
+    ctx.lineWidth = w.type === 'beam' ? 14 : 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(origin.x, origin.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawLob(ctx, l, cam, width, height) {
+  const ground = worldToScreen(l.x, l.y, 0, cam, width, height);
+  const pos = worldToScreen(l.x, l.y, l.z, cam, width, height);
+  // Shadow shrinks as bomb rises high in Z over walls
+  const zScale = Math.max(0.4, 1 - l.z / 240);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
   ctx.beginPath();
-  ctx.arc(wx, -height * 0.55 + wy, 3.2, 0, Math.PI * 2);
+  ctx.ellipse(ground.x, ground.y, 11 * zScale, 7 * zScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Glowing lava bomb sphere
+  ctx.fillStyle = l.color;
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fef08a';
+  ctx.beginPath();
+  ctx.arc(pos.x - 2, pos.y - 2, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawEffect(ctx, ef, cam, width, height) {
+  const prog = 1 - ef.life / ef.maxLife;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, ef.life / ef.maxLife);
+
+  if (ef.kind === 'slash' || ef.kind === 'wave') {
+    const r = ef.kind === 'wave' ? ef.radius * (0.25 + prog * 0.85) : ef.radius;
+    const steps = 14;
+    ctx.strokeStyle = ef.color;
+    ctx.lineWidth = ef.kind === 'slash' ? 14 * (1 - prog * 0.5) : 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const a = ef.angle - ef.arc + (ef.arc * 2 * i) / steps;
+      const p = worldToScreen(ef.x + Math.cos(a) * r, ef.y + Math.sin(a) * r, ef.z, cam, width, height);
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  } else if (ef.kind === 'beam') {
+    const p1 = worldToScreen(ef.x1, ef.y1, ef.z, cam, width, height);
+    const p2 = worldToScreen(ef.x2, ef.y2, ef.z, cam, width, height);
+    ctx.strokeStyle = ef.color;
+    ctx.lineWidth = 14 * (ef.life / ef.maxLife);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4 * (ef.life / ef.maxLife);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 

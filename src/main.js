@@ -134,11 +134,19 @@ function renderHeroDetails(hero) {
   document.getElementById('detail-name').textContent = hero.name;
   document.getElementById('detail-desc').textContent = hero.tagline;
 
+  const typeLabels = {
+    melee: 'MELEE',
+    lob: 'THROWER',
+    cone: 'CONE',
+    wave: 'WAVE',
+    beam: 'BEAM',
+    projectile: 'RANGED',
+  };
   const statsEl = document.getElementById('detail-stats');
   statsEl.innerHTML = `
     <div class="stat-chip">HEALTH<strong>${hero.maxHp} HP</strong></div>
-    <div class="stat-chip">SPEED<strong>${hero.speed}</strong></div>
-    <div class="stat-chip">AMMO<strong>${hero.ammo}</strong></div>
+    <div class="stat-chip">STYLE<strong>${typeLabels[hero.primary.type] || 'RANGED'}</strong></div>
+    <div class="stat-chip">RANGE<strong>${hero.primary.range}</strong></div>
   `;
 
   const abEl = document.getElementById('detail-abilities');
@@ -569,8 +577,13 @@ function updateHUD() {
   document.getElementById('slot-ult').classList.toggle('ult-ready', ultPct >= 100);
 
   // Ammo
-  document.getElementById('hud-ammo').textContent = player.reloadTimer > 0 ? 'RLD' : player.ammo;
-  document.getElementById('hud-ammo-max').textContent = `/${player.hero.ammo}`;
+  if (player.hero.ammo === 0) {
+    document.getElementById('hud-ammo').textContent = '∞';
+    document.getElementById('hud-ammo-max').textContent = ' MELEE';
+  } else {
+    document.getElementById('hud-ammo').textContent = player.reloadTimer > 0 ? 'RLD' : player.ammo;
+    document.getElementById('hud-ammo-max').textContent = `/${player.hero.ammo}`;
+  }
 
   // Sync Touch Ability Button Labels & Cooldowns
   if (state.touch.enabled) {

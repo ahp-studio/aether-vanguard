@@ -32,6 +32,8 @@ export function createGameState() {
     healthPacks: createHealthPacks(),
     actors: [],
     projectiles: [],
+    lobs: [],
+    effects: [],
     particles: [],
     zones: [],
     deployables: [],
@@ -131,6 +133,8 @@ export function startMenuDemo(state) {
   state.obstacles = createBaseObstacles();
   state.healthPacks = createHealthPacks();
   state.projectiles = [];
+  state.lobs = [];
+  state.effects = [];
   state.particles = [];
   state.zones = [];
   state.deployables = [];
@@ -160,6 +164,8 @@ export function startMatch(state, heroId, gameMode, difficulty) {
   state.obstacles = createBaseObstacles();
   state.healthPacks = createHealthPacks();
   state.projectiles = [];
+  state.lobs = [];
+  state.effects = [];
   state.particles = [];
   state.zones = [];
   state.deployables = [];
@@ -363,8 +369,9 @@ export function firePrimary(state, actor) {
   const isOverdrive = actor.hero.id === 'spectre' && actor.ultActiveTimer > 0;
   const isOverload = actor.overloadTimer > 0;
   const isBlade = actor.hero.id === 'kinetic' && actor.ultActiveTimer > 0;
+  const unlimitedAmmo = actor.hero.ammo === 0 || isOverdrive || isBlade;
 
-  if (!isOverdrive && !isBlade && actor.ammo <= 0) {
+  if (!unlimitedAmmo && actor.ammo <= 0) {
     actor.reloadTimer = actor.hero.reloadTime;
     return;
   }
@@ -375,7 +382,7 @@ export function firePrimary(state, actor) {
   if (isBlade) fireRate = 0.28;
   actor.fireCooldown = fireRate;
 
-  if (!isOverdrive && !isBlade) {
+  if (!unlimitedAmmo) {
     actor.ammo -= 1;
     if (actor.ammo <= 0) actor.reloadTimer = actor.hero.reloadTime;
   }
@@ -384,7 +391,7 @@ export function firePrimary(state, actor) {
     sfx.playShoot(w.sound);
   }
 
-  // Cyber Blade wide emerald slash wave
+  // Cyber Blade wide emerald slash wave (Kinetic Ult)
   if (isBlade) {
     state.projectiles.push({
       x: actor.x + Math.cos(actor.angle) * 20,
@@ -398,12 +405,200 @@ export function firePrimary(state, actor) {
       damage: 88,
       pierce: true,
       hitIds: new Set(),
-      rangeLeft: 260,
+      rangeLeft: 320,
       team: actor.team,
       owner: actor,
     });
     return;
   }
+
+  // 1. MELEE CLEAVE (AEGIS Great-Hammer, KINETIC Dual Katanas)
+  if (w.type === 'melee') {
+    state.effects.push({
+      kind: 'slash',
+      x: actor.x,
+      y: actor.y,
+      z: actor.z + 18,
+      angle: actor.angle,
+      radius: w.range,
+      arc: w.arc,
+      color: w.projColor,
+      life: 0.22,
+      maxLife: 0.22,
+    });
+    for (const e of state.actors) {
+      if (!e.alive || e.team === actor.team) continue;
+      const dx = e.x - actor.x;
+      const dy = e.y - actor.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= w.range + e.radius) {
+        const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - actor.angle), Math.cos(Math.atan2(dy, dx) - actor.angle)));
+        if (diff <= w.arc) {
+          damageActor(state, e, w.damage, actor);
+          if (w.knockback) {
+            e.vx += (dx / (dist || 1)) * w.knockback;
+            e.vy += (dy / (dist || 1)) * w.knockback;
+          }
+        }
+      }
+    }
+    for (const d of state.deployables) {
+      if (d.team === actor.team) continue;
+      if (Math.hypot(d.x - actor.x, d.y - actor.y) <= w.range + 18) d.hp -= w.damage;
+    }
+    return;
+  }
+
+  // 2. THROWER / LOBBER (FORGE Magma Bombs — arcs high over 3D walls!)
+  if (w.type === 'lob') {
+    let targetDist = w.range * 0.78;
+    if (actor.isPlayer && !state.touch.enabled) {
+      targetDist = Math.min(w.range, Math.max(90, Math.hypot(state.mouse.wx - actor.x, state.mouse.wy - actor.y)));
+    } else if (!actor.isPlayer) {
+      let best = null;
+      let bd = w.range;
+      for (const e of state.actors) {
+        if (!e.alive || e.team === actor.team) continue;
+        const d = Math.hypot(e.x - actor.x, e.y - actor.y);
+        if (d < bd) { bd = d; best = e; }
+      }
+      if (best) targetDist = Math.min(w.range, Math.max(90, bd));
+    }
+    const tx = Math.max(50, Math.min(ARENA_WIDTH - 50, actor.x + Math.cos(actor.angle) * targetDist));
+    const ty = Math.max(50, Math.min(ARENA_HEIGHT - 50, actor.y + Math.sin(actor.angle) * targetDist));
+    state.lobs.push({
+      sx: actor.x,
+      sy: actor.y,
+      tx,
+      ty,
+      x: actor.x,
+      y: actor.y,
+      z: actor.z + 24,
+      t: 0,
+      duration: w.flightTime || 0.55,
+      peakZ: 155,
+      damage: w.damage,
+      splash: w.splash || 85,
+      color: w.projColor,
+      team: actor.team,
+      owner: actor,
+    });
+    return;
+  }
+
+  // 3. CONTINUOUS CONE (NOVA Flamethrower, FROSTBYTE Cryo Breath)
+  if (w.type === 'cone') {
+    for (let i = 0; i < 4; i++) {
+      const a = actor.angle + (Math.random() - 0.5) * w.arc * 2;
+      const sp = 360 + Math.random() * 240;
+      addParticle(
+        state,
+        actor.x + Math.cos(a) * 18,
+        actor.y + Math.sin(a) * 18,
+        actor.z + 18,
+        Math.cos(a) * sp,
+        Math.sin(a) * sp,
+        20 + Math.random() * 45,
+        w.projColor,
+        5 + Math.random() * 4,
+        0.34
+      );
+    }
+    for (const e of state.actors) {
+      if (!e.alive || e.team === actor.team) continue;
+      const dx = e.x - actor.x;
+      const dy = e.y - actor.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= w.range + e.radius) {
+        const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - actor.angle), Math.cos(Math.atan2(dy, dx) - actor.angle)));
+        if (diff <= w.arc) {
+          damageActor(state, e, w.damage, actor);
+          if (w.slow) e.slowTimer = Math.max(e.slowTimer, w.slow);
+          if (w.burn) { e.burnTimer = Math.max(e.burnTimer, w.burn); e.burnSource = actor; }
+        }
+      }
+    }
+    return;
+  }
+
+  // 4. PIERCING SONIC WAVE (LYRA Harmonic Shockwave — Poco style!)
+  if (w.type === 'wave') {
+    state.effects.push({
+      kind: 'wave',
+      x: actor.x,
+      y: actor.y,
+      z: actor.z + 14,
+      angle: actor.angle,
+      radius: w.range,
+      arc: w.arc,
+      color: w.projColor,
+      life: 0.34,
+      maxLife: 0.34,
+    });
+    for (const a of state.actors) {
+      if (!a.alive || a === actor) continue;
+      const dx = a.x - actor.x;
+      const dy = a.y - actor.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= w.range + a.radius) {
+        const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - actor.angle), Math.cos(Math.atan2(dy, dx) - actor.angle)));
+        if (diff <= w.arc) {
+          if (a.team === actor.team && w.healAlly) healActor(state, a, w.healAlly, actor);
+          else if (a.team !== actor.team) damageActor(state, a, w.damage, actor);
+        }
+      }
+    }
+    return;
+  }
+
+  // 5. INSTANT LIGHT BEAM (SOLARIS Sun Staff)
+  if (w.type === 'beam') {
+    let endX = actor.x + Math.cos(actor.angle) * w.range;
+    let endY = actor.y + Math.sin(actor.angle) * w.range;
+    // Raymarch slightly to stop at tall walls
+    const steps = 28;
+    for (let s = 1; s <= steps; s++) {
+      const rx = actor.x + Math.cos(actor.angle) * (w.range * (s / steps));
+      const ry = actor.y + Math.sin(actor.angle) * (w.range * (s / steps));
+      let blocked = false;
+      for (const ob of state.obstacles) {
+        if (actor.z + 18 < ob.height && pointInRect(rx, ry, ob)) {
+          endX = rx; endY = ry; blocked = true; break;
+        }
+      }
+      if (blocked) break;
+    }
+    state.effects.push({
+      kind: 'beam',
+      x1: actor.x + Math.cos(actor.angle) * 20,
+      y1: actor.y + Math.sin(actor.angle) * 20,
+      x2: endX,
+      y2: endY,
+      z: actor.z + 18,
+      color: w.projColor,
+      life: 0.2,
+      maxLife: 0.2,
+    });
+    const beamLen = Math.hypot(endX - actor.x, endY - actor.y) || 1;
+    const ux = (endX - actor.x) / beamLen;
+    const uy = (endY - actor.y) / beamLen;
+    for (const a of state.actors) {
+      if (!a.alive || a === actor) continue;
+      const px = a.x - actor.x;
+      const py = a.y - actor.y;
+      const proj = px * ux + py * uy;
+      if (proj > 0 && proj <= beamLen) {
+        const perp = Math.abs(px * uy - py * ux);
+        if (perp <= a.radius + 14) {
+          if (a.team === actor.team && w.healAlly) healActor(state, a, w.healAlly, actor);
+          else if (a.team !== actor.team) damageActor(state, a, w.damage, actor);
+        }
+      }
+    }
+    return;
+  }
+
+  // 6. CLASSIC PROJECTILE WEAPONS (Viper, Phantom, Valkyrie, Spectre, Titan)
 
   // Viper Overclock Visor auto-aim lock
   let aimAngle = actor.angle;
@@ -918,6 +1113,26 @@ export function stepGame(state, dt) {
   // Update Projectiles
   updateProjectiles(state, clampedDt);
 
+  // Update Lobbed Thrower Bombs (arc over 3D walls!)
+  for (let i = state.lobs.length - 1; i >= 0; i--) {
+    const l = state.lobs[i];
+    l.t += clampedDt / l.duration;
+    if (l.t >= 1) {
+      explodeAt(state, l.tx, l.ty, 10, l.splash, l.damage, l.owner, l.color, 180);
+      state.lobs.splice(i, 1);
+    } else {
+      l.x = l.sx + (l.tx - l.sx) * l.t;
+      l.y = l.sy + (l.ty - l.sy) * l.t;
+      l.z = 22 + Math.sin(l.t * Math.PI) * l.peakZ;
+    }
+  }
+
+  // Update Slash / Wave / Beam VFX
+  for (let i = state.effects.length - 1; i >= 0; i--) {
+    state.effects[i].life -= clampedDt;
+    if (state.effects[i].life <= 0) state.effects.splice(i, 1);
+  }
+
   // Update Particles & Floating Text & Killfeed
   for (let i = state.particles.length - 1; i >= 0; i--) {
     const pt = state.particles[i];
@@ -1237,7 +1452,11 @@ function runBotAI(state, actor, dt) {
       mx = CAPTURE_POINT.x - actor.x;
       my = CAPTURE_POINT.y - actor.y;
     } else if (target) {
-      const desiredRange = actor.hero.role === 'VANGUARD' ? 190 : actor.hero.id === 'spectre' ? 520 : 320;
+      const desiredRange =
+        actor.hero.primary.type === 'melee' ? 95 :
+        actor.hero.primary.type === 'cone' ? 190 :
+        actor.hero.role === 'VANGUARD' ? 190 :
+        actor.hero.id === 'spectre' ? 520 : 320;
       const dx = target.x - actor.x;
       const dy = target.y - actor.y;
       if (targetDist > desiredRange + 60) {

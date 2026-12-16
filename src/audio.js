@@ -106,6 +106,14 @@ class SoundEngine {
         this.playNoise(0.11, 0.45, 1500);
         this.playTone(300, 140, 0.09, 'sawtooth', 0.35);
         break;
+      case 'hammer':
+        this.playNoise(0.16, 0.75, 520);
+        this.playTone(150, 48, 0.18, 'triangle', 0.8);
+        break;
+      case 'slash':
+        this.playNoise(0.09, 0.4, 3200);
+        this.playTone(980, 320, 0.09, 'triangle', 0.45);
+        break;
       default:
         this.playTone(540, 190, 0.075, 'sawtooth', 0.38);
     }
