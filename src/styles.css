@@ -14,6 +14,21 @@
   --green: #10b981;
 }
 
+body.theme-fantasy {
+  --bg-dark: #120d1a;
+  --panel: rgba(24, 18, 34, 0.9);
+  --panel-solid: #1a1326;
+  --border: rgba(245, 198, 108, 0.28);
+  --border-glow: rgba(245, 158, 11, 0.65);
+  --accent: #f59e0b;
+}
+
+body.theme-fantasy .menu-btn.primary {
+  background: linear-gradient(135deg, #b45309, #d97706);
+  border-color: rgba(253, 224, 71, 0.65);
+  box-shadow: 0 10px 28px rgba(217, 119, 6, 0.42);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;

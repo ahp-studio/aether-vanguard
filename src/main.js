@@ -395,6 +395,14 @@ document.getElementById('btn-fog-toggle').addEventListener('click', () => {
   document.getElementById('btn-fog-toggle').textContent = state.fogEnabled ? '👁 Fog of War: ON' : '👁 Fog of War: OFF';
 });
 
+document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+  sfx.playUi();
+  state.theme = state.theme === 'scifi' ? 'fantasy' : 'scifi';
+  document.body.classList.toggle('theme-fantasy', state.theme === 'fantasy');
+  document.getElementById('btn-theme-toggle').textContent =
+    state.theme === 'fantasy' ? '🏰 Theme: FANTASY' : '🎨 Theme: SCI-FI';
+});
+
 bindTouchAction('touch-btn-ab1', (p) => triggerAbility1(state, p));
 bindTouchAction('touch-btn-ab2', (p) => triggerAbility2(state, p));
 bindTouchAction('touch-btn-tac', (p) => triggerTactical(state, p));

@@ -29,7 +29,7 @@ export function renderGame(ctx, state, width, height) {
   const cam = state.camera;
 
   // Deep atmospheric background
-  ctx.fillStyle = '#060a14';
+  ctx.fillStyle = state.theme === 'fantasy' ? '#120d1a' : '#060a14';
   ctx.fillRect(0, 0, width, height);
 
   ctx.save();
@@ -80,14 +80,14 @@ export function renderGame(ctx, state, width, height) {
   for (const ob of state.obstacles) {
     renderList.push({
       sortY: ob.y + ob.h,
-      draw: () => drawExtrudedBlock(ctx, ob, cam, width, height),
+      draw: () => drawExtrudedBlock(ctx, ob, cam, width, height, state.theme),
     });
   }
 
   for (const hp of state.healthPacks) {
     renderList.push({
       sortY: hp.y,
-      draw: () => drawHealthPack(ctx, hp, cam, width, height, state.time),
+      draw: () => drawHealthPack(ctx, hp, cam, width, height, state.time, state.theme),
     });
   }
 
@@ -209,22 +209,29 @@ function drawArenaFloor(ctx, state, cam, width, height) {
   const br = worldToScreen(ARENA_WIDTH, ARENA_HEIGHT, 0, cam, width, height);
   const fw = br.x - tl.x;
   const fh = br.y - tl.y;
+  const isFantasy = state.theme === 'fantasy';
 
-  // Outer drop rim (2.5D floating platform thickness)
-  ctx.fillStyle = '#0b1224';
+  // Outer drop rim (2.5D floating citadel / platform thickness)
+  ctx.fillStyle = isFantasy ? '#1c1526' : '#0b1224';
   ctx.fillRect(tl.x, tl.y + 24, fw, fh);
 
   // Main deck gradient
   const grad = ctx.createLinearGradient(tl.x, tl.y, br.x, br.y);
-  grad.addColorStop(0, '#0f1a2e');
-  grad.addColorStop(0.5, '#131d33');
-  grad.addColorStop(1, '#1a1428');
+  if (isFantasy) {
+    grad.addColorStop(0, '#1e2420');
+    grad.addColorStop(0.5, '#26232d');
+    grad.addColorStop(1, '#2b1e24');
+  } else {
+    grad.addColorStop(0, '#0f1a2e');
+    grad.addColorStop(0.5, '#131d33');
+    grad.addColorStop(1, '#1a1428');
+  }
   ctx.fillStyle = grad;
   ctx.fillRect(tl.x, tl.y, fw, fh);
 
-  // Perspective tactical grid
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
-  ctx.lineWidth = 1;
+  // Perspective tactical grid / stone courtyard flagstones
+  ctx.strokeStyle = isFantasy ? 'rgba(245, 198, 108, 0.09)' : 'rgba(148, 163, 184, 0.08)';
+  ctx.lineWidth = isFantasy ? 1.5 : 1;
   const step = 110;
   ctx.beginPath();
   for (let x = 0; x <= ARENA_WIDTH; x += step) {
@@ -243,8 +250,8 @@ function drawArenaFloor(ctx, state, cam, width, height) {
 
   // Team Spawn Pads
   const bluePad = worldToScreen(185, ARENA_HEIGHT / 2, 0, cam, width, height);
-  ctx.fillStyle = 'rgba(59, 130, 246, 0.12)';
-  ctx.strokeStyle = 'rgba(59, 130, 246, 0.45)';
+  ctx.fillStyle = isFantasy ? 'rgba(56, 189, 248, 0.14)' : 'rgba(59, 130, 246, 0.12)';
+  ctx.strokeStyle = isFantasy ? '#f59e0b' : 'rgba(59, 130, 246, 0.45)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.ellipse(bluePad.x, bluePad.y, 115, 220 * Y_SCALE, 0, 0, Math.PI * 2);
@@ -252,17 +259,17 @@ function drawArenaFloor(ctx, state, cam, width, height) {
   ctx.stroke();
 
   const redPad = worldToScreen(ARENA_WIDTH - 185, ARENA_HEIGHT / 2, 0, cam, width, height);
-  ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
-  ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+  ctx.fillStyle = isFantasy ? 'rgba(220, 38, 38, 0.15)' : 'rgba(239, 68, 68, 0.12)';
+  ctx.strokeStyle = isFantasy ? '#f59e0b' : 'rgba(239, 68, 68, 0.45)';
   ctx.beginPath();
   ctx.ellipse(redPad.x, redPad.y, 115, 220 * Y_SCALE, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Central Aether Core Capture Point
+  // Central Aether Core / Arcane Rune Sanctuary Capture Point
   const cp = worldToScreen(CAPTURE_POINT.x, CAPTURE_POINT.y, 0, cam, width, height);
-  let ringColor = '#94a3b8';
-  let fillCol = 'rgba(148, 163, 184, 0.08)';
+  let ringColor = isFantasy ? '#fbbf24' : '#94a3b8';
+  let fillCol = isFantasy ? 'rgba(245, 158, 11, 0.10)' : 'rgba(148, 163, 184, 0.08)';
   if (state.pointOwner === 'blue') {
     ringColor = '#38bdf8';
     fillCol = 'rgba(56, 189, 248, 0.16)';
@@ -284,6 +291,25 @@ function drawArenaFloor(ctx, state, cam, width, height) {
   ctx.fill();
   ctx.stroke();
 
+  // Fantasy rotating arcane rune hexagram inside the central circle
+  if (isFantasy) {
+    ctx.strokeStyle = ringColor;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 2;
+    const rot = state.time * 0.35;
+    for (let tri = 0; tri < 2; tri++) {
+      ctx.beginPath();
+      for (let i = 0; i <= 3; i++) {
+        const a = rot + tri * Math.PI + (i * Math.PI * 2) / 3;
+        const rx = cp.x + Math.cos(a) * CAPTURE_POINT.radius * 0.78;
+        const ry = cp.y + Math.sin(a) * CAPTURE_POINT.radius * 0.78 * Y_SCALE;
+        if (i === 0) ctx.moveTo(rx, ry);
+        else ctx.lineTo(rx, ry);
+      }
+      ctx.stroke();
+    }
+  }
+
   // Pulsing inner core ring
   const pulse = 0.55 + 0.15 * Math.sin(state.time * 3.5);
   ctx.strokeStyle = ringColor;
@@ -294,18 +320,19 @@ function drawArenaFloor(ctx, state, cam, width, height) {
   ctx.stroke();
   ctx.restore();
 
-  // Arena Neon Perimeter Border
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+  // Arena Perimeter Border (Golden stone trim vs Neon cyan)
+  ctx.strokeStyle = isFantasy ? 'rgba(245, 158, 11, 0.5)' : 'rgba(56, 189, 248, 0.4)';
   ctx.lineWidth = 3;
   ctx.strokeRect(tl.x, tl.y, fw, fh);
 }
 
-function drawExtrudedBlock(ctx, ob, cam, width, height) {
+function drawExtrudedBlock(ctx, ob, cam, width, height, theme = 'scifi') {
   const tl = worldToScreen(ob.x, ob.y, 0, cam, width, height);
   const br = worldToScreen(ob.x + ob.w, ob.y + ob.h, 0, cam, width, height);
   const bw = br.x - tl.x;
   const bh = br.y - tl.y;
   const h = ob.height;
+  const isFantasy = theme === 'fantasy';
 
   // Ground cast shadow
   ctx.fillStyle = 'rgba(2, 6, 16, 0.48)';
@@ -318,36 +345,45 @@ function drawExtrudedBlock(ctx, ob, cam, width, height) {
   ctx.fill();
 
   // Front vertical wall facade
-  ctx.fillStyle = ob.isIce ? '#0891b2' : shadeColor(ob.color, 0.72);
+  ctx.fillStyle = ob.isIce
+    ? '#0891b2'
+    : isFantasy
+      ? '#3f3848'
+      : shadeColor(ob.color, 0.72);
   ctx.fillRect(tl.x, br.y - h, bw, h);
 
-  // Architectural vertical ribs on front face
-  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  // Architectural stone brick / tech ribs on front face
+  ctx.strokeStyle = isFantasy ? 'rgba(245, 198, 108, 0.16)' : 'rgba(255,255,255,0.06)';
   ctx.lineWidth = 1;
   ctx.strokeRect(tl.x, br.y - h, bw, h);
 
   // Elevated roof face
   const roofY = tl.y - h;
-  ctx.fillStyle = ob.isIce ? '#22d3ee' : shadeColor(ob.color, 1.15);
+  ctx.fillStyle = ob.isIce
+    ? '#22d3ee'
+    : isFantasy
+      ? (ob.height <= 42 ? '#57534e' : '#4a4453')
+      : shadeColor(ob.color, 1.15);
   ctx.fillRect(tl.x, roofY, bw, bh);
 
-  // Glowing neon trim along top front edge
-  ctx.fillStyle = ob.trim || '#38bdf8';
+  // Glowing neon trim (Sci-Fi) or enchanted gold rune trim (Fantasy)
+  ctx.fillStyle = ob.isIce ? '#cffafe' : (isFantasy ? '#f59e0b' : (ob.trim || '#38bdf8'));
   ctx.fillRect(tl.x, br.y - h, bw, 3.5);
 
   // Crisp roof outline
-  ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)';
+  ctx.strokeStyle = isFantasy ? 'rgba(251, 191, 36, 0.28)' : 'rgba(226, 232, 240, 0.22)';
   ctx.lineWidth = 1.2;
   ctx.strokeRect(tl.x, roofY, bw, bh);
 }
 
-function drawHealthPack(ctx, hp, cam, width, height, time) {
+function drawHealthPack(ctx, hp, cam, width, height, time, theme = 'scifi') {
   const bob = Math.sin(time * 4 + hp.x) * 4;
   const base = worldToScreen(hp.x, hp.y, 0, cam, width, height);
+  const isFantasy = theme === 'fantasy';
 
   // Pad
-  ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
-  ctx.strokeStyle = hp.cooldown > 0 ? 'rgba(148,163,184,0.3)' : '#10b981';
+  ctx.fillStyle = isFantasy ? 'rgba(245, 158, 11, 0.14)' : 'rgba(16, 185, 129, 0.16)';
+  ctx.strokeStyle = hp.cooldown > 0 ? 'rgba(148,163,184,0.3)' : (isFantasy ? '#fbbf24' : '#10b981');
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.ellipse(base.x, base.y, 20, 20 * Y_SCALE, 0, 0, Math.PI * 2);
@@ -357,12 +393,26 @@ function drawHealthPack(ctx, hp, cam, width, height, time) {
   if (hp.cooldown > 0) return;
 
   const top = worldToScreen(hp.x, hp.y, 14 + bob, cam, width, height);
-  // 2.5D glowing medkit cube
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(top.x - 11, top.y - 9, 22, 18);
-  ctx.fillStyle = '#10b981';
-  ctx.fillRect(top.x - 3, top.y - 6, 6, 12);
-  ctx.fillRect(top.x - 6, top.y - 3, 12, 6);
+  if (isFantasy) {
+    // Glowing Emerald Mana/Healing Potion Flask
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath();
+    ctx.arc(top.x, top.y + 2, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(top.x - 3.5, top.y - 11, 7, 5);
+    ctx.fillStyle = '#a7f3d0';
+    ctx.beginPath();
+    ctx.arc(top.x - 3, top.y, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // 2.5D glowing sci-fi medkit cube
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(top.x - 11, top.y - 9, 22, 18);
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(top.x - 3, top.y - 6, 6, 12);
+    ctx.fillRect(top.x - 6, top.y - 3, 12, 6);
+  }
 }
 
 function drawZone(ctx, z, cam, width, height, time) {

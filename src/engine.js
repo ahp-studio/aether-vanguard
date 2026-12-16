@@ -43,6 +43,7 @@ export function createGameState() {
     camera: { x: ARENA_WIDTH / 2, y: ARENA_HEIGHT / 2 },
     shake: 0,
     fogEnabled: true,
+    theme: 'scifi', // 'scifi' | 'fantasy'
     hitmarkerTimer: 0,
     bannerText: '',
     bannerTimer: 0,
