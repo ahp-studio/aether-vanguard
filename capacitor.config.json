@@ -1,0 +1,8 @@
+{
+  "appId": "com.aethervanguard.game",
+  "appName": "Aether Vanguard",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#050914"
+  }
+}

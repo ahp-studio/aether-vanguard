@@ -7,6 +7,7 @@ import {
   startMatch,
   swapPlayerHero,
   getPlayer,
+  getHeroMasteryUI,
   stepGame,
   triggerAbility1,
   triggerAbility2,
@@ -152,7 +153,14 @@ function renderHeroDetails(hero) {
 
   const tac = getHeroTactical(hero);
   const abEl = document.getElementById('detail-abilities');
+  const masteryHtml = hero.mastery ? `
+    <div class="ability-item">
+      <div class="ability-badge mastery">PASSIVE</div>
+      <div><h4>${hero.mastery.name}</h4><p>${hero.mastery.desc}</p></div>
+    </div>
+  ` : '';
   abEl.innerHTML = `
+    ${masteryHtml}
     <div class="ability-item">
       <div class="ability-badge">LMB</div>
       <div><h4>${hero.primary.name}</h4><p>${hero.primary.desc}</p></div>
@@ -410,6 +418,7 @@ bindTouchAction('touch-btn-ult', (p) => triggerUltimate(state, p));
 bindTouchAction('touch-btn-reload', (p) => {
   if (p.ammo < p.hero.ammo && p.reloadTimer <= 0) {
     p.reloadTimer = p.hero.reloadTime;
+    sfx.playReloadStart();
   }
 });
 
@@ -499,6 +508,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyQ') triggerUltimate(state, player);
   if (e.code === 'KeyR' && player.ammo < player.hero.ammo && player.reloadTimer <= 0) {
     player.reloadTimer = player.hero.reloadTime;
+    sfx.playReloadStart();
   }
   if (e.code === 'KeyH') {
     openHeroSelect('ingame');
@@ -579,6 +589,17 @@ function updateHUD() {
   document.getElementById('hud-elims').textContent = player.elims;
   document.getElementById('hud-deaths').textContent = player.deaths;
   document.getElementById('hud-dmg').textContent = Math.round(player.damageDealt);
+
+  // Hero Mastery Passive Gauge
+  const mInfo = getHeroMasteryUI(player);
+  const mWrap = document.getElementById('hud-mastery-wrap');
+  if (mInfo && mWrap) {
+    document.getElementById('hud-mastery-label').textContent = mInfo.label;
+    const mFill = document.getElementById('hud-mastery-fill');
+    mFill.style.width = `${Math.max(0, Math.min(100, mInfo.pct))}%`;
+    mFill.style.background = mInfo.color;
+    mWrap.classList.toggle('active', !!mInfo.active);
+  }
 
   // Abilities
   document.getElementById('ab1-name').textContent = player.hero.ab1.short;

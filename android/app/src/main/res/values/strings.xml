@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Aether Vanguard</string>
+    <string name="title_activity_main">Aether Vanguard</string>
+    <string name="package_name">com.aethervanguard.game</string>
+    <string name="custom_url_scheme">com.aethervanguard.game</string>
+</resources>

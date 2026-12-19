@@ -1366,3 +1366,45 @@ body.touch-mode .ammo-count {
   .hero-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
   #minimap-canvas { width: 112px; height: 82px; }
 }
+
+/* Hero Mastery Passive Gauge & Badge */
+.mastery-bar-wrap {
+  position: relative;
+  height: 16px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.mastery-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: #38bdf8;
+  opacity: 0.35;
+  transition: width 0.08s linear, background-color 0.15s ease;
+}
+.mastery-bar-wrap.active {
+  border-color: rgba(253, 224, 71, 0.8);
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.32);
+}
+.mastery-bar-wrap.active .mastery-bar-fill {
+  opacity: 0.72;
+}
+.mastery-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #f8fafc;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+.ability-badge.mastery {
+  background: linear-gradient(135deg, #f59e0b, #eab308);
+  color: #070b14;
+}
